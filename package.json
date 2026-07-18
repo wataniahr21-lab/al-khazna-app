@@ -1,0 +1,15 @@
+{
+  "name": "al-khazna-mobile",
+  "version": "1.0.0",
+  "description": "تطبيق ويب متوافق مع الموبايل (Progressive Web App) للتواصل مع وكيل **الخزنة** في Beam.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "surge": "^0.32.1"
+  }
+}

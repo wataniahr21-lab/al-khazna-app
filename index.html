@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#1a1a2e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <title>الخزنة</title>
+  <style>
+    /* ===== RESET & BASE ===== */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, 'Segoe UI', 'Cairo', sans-serif;
+      background: #0f0f1a;
+      color: #e0e0e0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      direction: rtl;
+    }
+    /* ===== SPLASH SCREEN ===== */
+    .splash {
+      position: fixed; inset: 0; z-index: 999;
+      background: #0f0f1a;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+    .splash.hidden { opacity: 0; transform: scale(1.05); pointer-events: none; }
+    .splash-icon {
+      width: 90px; height: 90px;
+      background: linear-gradient(135deg, #f5af19, #f12711);
+      border-radius: 24px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 44px; color: #fff; margin-bottom: 20px;
+      box-shadow: 0 8px 32px rgba(241, 39, 17, 0.3);
+    }
+    .splash h1 { font-size: 28px; color: #fff; font-weight: 700; }
+    .splash p { color: #888; margin-top: 6px; font-size: 14px; }
+
+    /* ===== LOGIN SCREEN ===== */
+    .screen { display: none; flex-direction: column; min-height: 100vh; }
+    .screen.active { display: flex; }
+
+    #loginScreen {
+      background: linear-gradient(160deg, #0f0f1a 0%, #1a1a2e 50%, #16213e 100%);
+      align-items: center; justify-content: center; padding: 24px;
+    }
+    .login-box {
+      width: 100%; max-width: 360px;
+      background: rgba(255,255,255,0.04);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 28px; padding: 40px 28px 32px;
+      text-align: center;
+    }
+    .login-icon {
+      width: 64px; height: 64px; margin: 0 auto 16px;
+      background: linear-gradient(135deg, #f5af19, #f12711);
+      border-radius: 18px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 30px;
+    }
+    .login-box h2 { color: #fff; font-size: 22px; margin-bottom: 4px; }
+    .login-box p { color: #888; font-size: 13px; margin-bottom: 28px; }
+    .pin-dots {
+      display: flex; gap: 16px; justify-content: center; margin-bottom: 30px;
+    }
+    .pin-dot {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid #555; transition: all 0.2s;
+    }
+    .pin-dot.filled { background: #f5af19; border-color: #f5af19; box-shadow: 0 0 12px rgba(245,175,25,0.4); }
+    .pin-pad {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
+      max-width: 280px; margin: 0 auto;
+    }
+    .pin-key {
+      height: 60px; border-radius: 16px; border: none;
+      background: rgba(255,255,255,0.06);
+      color: #fff; font-size: 22px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .pin-key:active { background: rgba(255,255,255,0.12); transform: scale(0.92); }
+    .pin-key.delete { font-size: 18px; color: #f12711; }
+    .pin-key.biometric { font-size: 22px; }
+    .pin-key.empty { background: none; cursor: default; pointer-events: none; }
+    .pin-error {
+      color: #f12711; font-size: 13px; margin-top: 16px; min-height: 20px;
+    }
+
+    /* ===== MAIN APP ===== */
+    .app-header {
+      background: linear-gradient(135deg, #1a1a2e, #16213e);
+      padding: 20px 20px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 10;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .app-header .title { display: flex; align-items: center; gap: 10px; }
+    .app-header .title span { font-size: 20px; }
+    .app-header .title h1 { font-size: 18px; color: #fff; }
+    .app-header .actions { display: flex; gap: 8px; }
+    .app-header .actions button {
+      background: rgba(255,255,255,0.06);
+      border: none; color: #aaa; width: 36px; height: 36px;
+      border-radius: 50%; font-size: 16px; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .app-header .actions button:active { background: rgba(255,255,255,0.12); }
+
+    .app-content {
+      flex: 1; padding: 16px; overflow-y: auto;
+      padding-bottom: 100px;
+    }
+
+    /* ===== DASHBOARD ===== */
+    .summary-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;
+    }
+    .summary-card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 18px; padding: 16px;
+    }
+    .summary-card .label { font-size: 12px; color: #888; margin-bottom: 4px; }
+    .summary-card .value { font-size: 22px; font-weight: 700; color: #fff; }
+    .summary-card .sub { font-size: 11px; color: #666; margin-top: 2px; }
+    .summary-card.highlight {
+      background: linear-gradient(135deg, rgba(245,175,25,0.15), rgba(241,39,17,0.1));
+      border-color: rgba(245,175,25,0.2);
+    }
+    .summary-card.highlight .value { color: #f5af19; }
+
+    .section-title {
+      font-size: 15px; font-weight: 600; color: #fff;
+      margin: 20px 0 12px; display: flex; align-items: center; gap: 8px;
+    }
+
+    /* ===== TRANSACTIONS ===== */
+    .tx-list { display: flex; flex-direction: column; gap: 8px; }
+    .tx-item {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.04);
+      border-radius: 14px; padding: 14px 16px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .tx-icon {
+      width: 40px; height: 40px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; flex-shrink: 0;
+    }
+    .tx-details { flex: 1; min-width: 0; }
+    .tx-details .tx-desc { font-size: 14px; color: #fff; font-weight: 500; }
+    .tx-details .tx-category { font-size: 11px; color: #888; margin-top: 2px; }
+    .tx-amount {
+      font-size: 16px; font-weight: 700; color: #f12711;
+      white-space: nowrap;
+    }
+    .tx-date {
+      font-size: 10px; color: #555; text-align: left; margin-top: 2px;
+    }
+
+    .empty-state {
+      text-align: center; padding: 40px 20px; color: #666;
+    }
+    .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+    .empty-state p { font-size: 14px; }
+
+    /* ===== ADD EXPENSE ===== */
+    .form-group { margin-bottom: 16px; }
+    .form-group label {
+      display: block; font-size: 13px; color: #aaa; margin-bottom: 6px;
+    }
+    .form-group input, .form-group select, .form-group textarea {
+      width: 100%; padding: 14px 16px; border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.04);
+      color: #fff; font-size: 15px; font-family: inherit;
+      outline: none; transition: border-color 0.2s;
+    }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+      border-color: #f5af19;
+    }
+    .form-group select option { background: #1a1a2e; color: #fff; }
+    .form-group textarea { resize: vertical; min-height: 60px; }
+
+    .btn-primary {
+      width: 100%; padding: 16px; border: none; border-radius: 14px;
+      background: linear-gradient(135deg, #f5af19, #f12711);
+      color: #fff; font-size: 16px; font-weight: 600;
+      cursor: pointer; transition: all 0.2s;
+    }
+    .btn-primary:active { transform: scale(0.97); opacity: 0.9; }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-secondary {
+      width: 100%; padding: 14px; border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px; background: transparent;
+      color: #aaa; font-size: 14px; cursor: pointer;
+      margin-top: 8px; transition: all 0.2s;
+    }
+    .btn-secondary:active { background: rgba(255,255,255,0.04); }
+
+    .quick-amounts {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;
+    }
+    .quick-amount {
+      padding: 8px 16px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      color: #ccc; font-size: 13px; cursor: pointer;
+      transition: all 0.2s;
+    }
+    .quick-amount:active { background: rgba(245,175,25,0.15); border-color: #f5af19; }
+
+    /* ===== BOTTOM NAV ===== */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: rgba(15,15,26,0.95);
+      backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255,255,255,0.04);
+      display: flex; padding: 8px 0 12px;
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 50;
+    }
+    .nav-item {
+      flex: 1; text-align: center; cursor: pointer;
+      padding: 6px 0; transition: all 0.2s;
+    }
+    .nav-item .nav-icon { font-size: 22px; margin-bottom: 2px; }
+    .nav-item .nav-label { font-size: 10px; color: #666; }
+    .nav-item.active .nav-label { color: #f5af19; }
+    .nav-item.active .nav-icon { filter: none; }
+
+    /* ===== SETTINGS SCREEN ===== */
+    .settings-section {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.04);
+      border-radius: 16px; padding: 16px; margin-bottom: 16px;
+    }
+    .settings-section label { font-size: 13px; color: #888; display: block; margin-bottom: 4px; }
+    .settings-section input {
+      width: 100%; padding: 12px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.04);
+      color: #fff; font-size: 13px; font-family: monospace;
+    }
+    .settings-section .hint { font-size: 11px; color: #555; margin-top: 4px; }
+
+    .btn-danger {
+      width: 100%; padding: 14px; border: 1px solid rgba(241,39,17,0.3);
+      border-radius: 14px; background: rgba(241,39,17,0.1);
+      color: #f12711; font-size: 14px; cursor: pointer; margin-top: 8px;
+    }
+
+    /* ===== LOADING ===== */
+    .loading-overlay {
+      position: fixed; inset: 0; background: rgba(15,15,26,0.7);
+      backdrop-filter: blur(4px); z-index: 100;
+      display: none; align-items: center; justify-content: center;
+    }
+    .loading-overlay.show { display: flex; }
+    .loading-box {
+      background: #1a1a2e; border-radius: 20px; padding: 32px;
+      text-align: center; border: 1px solid rgba(255,255,255,0.06);
+    }
+    .spinner {
+      width: 40px; height: 40px; margin: 0 auto 12px;
+      border: 3px solid rgba(255,255,255,0.05);
+      border-top-color: #f5af19; border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-box p { font-size: 14px; color: #aaa; }
+
+    /* ===== TOAST ===== */
+    .toast {
+      position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+      background: #1a1a2e; border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px; padding: 12px 24px; z-index: 200;
+      font-size: 14px; color: #fff;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      display: none; align-items: center; gap: 8px;
+      max-width: 90%;
+    }
+    .toast.show { display: flex; animation: slideDown 0.3s ease; }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateX(-50%) translateY(-20px); }
+      to { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+
+    /* ===== RESPONSIVE ===== */
+    @media (min-width: 480px) {
+      .app-content { max-width: 480px; margin: 0 auto; }
+      .bottom-nav { max-width: 480px; left: 50%; transform: translateX(-50%); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div class="splash" id="splash">
+  <div class="splash-icon">💰</div>
+  <h1>الخزنة</h1>
+  <p>مدير مصروفاتك الذكي</p>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loading">
+  <div class="loading-box">
+    <div class="spinner"></div>
+    <p id="loadingText">جاري التحميل...</p>
+  </div>
+</div>
+
+<!-- ===== LOGIN SCREEN ===== -->
+<div class="screen active" id="loginScreen">
+  <div class="login-box">
+    <div class="login-icon">💰</div>
+    <h2>الخزنة</h2>
+    <p>أدخل رمز الدخول للمتابعة</p>
+    <div class="pin-dots" id="pinDots">
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+      <div class="pin-dot"></div>
+    </div>
+    <div class="pin-error" id="pinError"></div>
+    <div class="pin-pad">
+      <button class="pin-key" data-value="1">1</button>
+      <button class="pin-key" data-value="2">2</button>
+      <button class="pin-key" data-value="3">3</button>
+      <button class="pin-key" data-value="4">4</button>
+      <button class="pin-key" data-value="5">5</button>
+      <button class="pin-key" data-value="6">6</button>
+      <button class="pin-key" data-value="7">7</button>
+      <button class="pin-key" data-value="8">8</button>
+      <button class="pin-key" data-value="9">9</button>
+      <button class="pin-key biometric" data-value="bio">🔒</button>
+      <button class="pin-key" data-value="0">0</button>
+      <button class="pin-key delete" data-value="del">⌫</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MAIN APP ===== -->
+<div class="screen" id="mainScreen">
+  <div class="app-header">
+    <div class="title">
+      <span>💰</span>
+      <h1 id="headerTitle">الخزنة</h1>
+    </div>
+    <div class="actions">
+      <button onclick="navigateTo('settings')" title="الإعدادات">⚙️</button>
+    </div>
+  </div>
+
+  <div class="app-content" id="appContent">
+    <!-- Dashboard -->
+    <div id="pageDashboard" class="page active">
+      <div class="summary-row">
+        <div class="summary-card highlight">
+          <div class="label">مصروفات اليوم</div>
+          <div class="value" id="todayTotal">--</div>
+          <div class="sub" id="todayCount"></div>
+        </div>
+        <div class="summary-card">
+          <div class="label">الشهر الحالي</div>
+          <div class="value" id="monthTotal">--</div>
+          <div class="sub" id="monthCount"></div>
+        </div>
+      </div>
+
+      <div class="section-title">📋 آخر المصروفات</div>
+      <div class="tx-list" id="recentList">
+        <div class="empty-state">
+          <div class="icon">📭</div>
+          <p>لا توجد مصروفات بعد. ابدأ بإضافة أول مصروف!</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add Expense -->
+    <div id="pageAdd" class="page">
+      <div class="section-title">➕ إضافة مصروف جديد</div>
+      <div class="form-group">
+        <label>المبلغ</label>
+        <input type="number" id="inputAmount" placeholder="مثلاً: 300" inputmode="decimal">
+      </div>
+      <div class="quick-amounts">
+        <button class="quick-amount" data-amount="50">50</button>
+        <button class="quick-amount" data-amount="100">100</button>
+        <button class="quick-amount" data-amount="200">200</button>
+        <button class="quick-amount" data-amount="500">500</button>
+        <button class="quick-amount" data-amount="1000">1,000</button>
+      </div>
+      <div class="form-group">
+        <label>التصنيف</label>
+        <select id="inputCategory">
+          <option value="عهدة">📦 عهدة</option>
+          <option value="مواصلات">🚗 مواصلات</option>
+          <option value="قرطاسية">📎 قرطاسية</option>
+          <option value="صيانة">🔧 صيانة</option>
+          <option value="مطعم">🍽️ مطعم</option>
+          <option value="أدوات">🛠️ أدوات</option>
+          <option value="فواتير">📄 فواتير</option>
+          <option value="أخرى">📌 أخرى</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>البيان</label>
+        <textarea id="inputDescription" placeholder="تفاصيل المصروف..." rows="2"></textarea>
+      </div>
+      <button class="btn-primary" id="btnAddExpense" onclick="addExpense()">💾 حفظ المصروف</button>
+    </div>
+
+    <!-- Reports -->
+    <div id="pageReports" class="page">
+      <div class="section-title">📊 التقارير</div>
+      <div class="summary-row">
+        <div class="summary-card">
+          <div class="label">إجمالي الشهر</div>
+          <div class="value" id="reportMonthTotal">--</div>
+        </div>
+        <div class="summary-card">
+          <div class="label">平均 المصروف</div>
+          <div class="value" id="reportAvg">--</div>
+        </div>
+      </div>
+      <div class="section-title" style="margin-top:8px">🏷️ حسب التصنيف</div>
+      <div id="categoryBreakdown"></div>
+    </div>
+
+    <!-- Settings -->
+    <div id="pageSettings" class="page">
+      <div class="section-title">⚙️ الإعدادات</div>
+      <div class="settings-section">
+        <label>🔑 API Key</label>
+        <input type="password" id="settingApiKey" placeholder="أدخل API Key">
+        <div class="hint">من Settings → API Keys في Beam</div>
+      </div>
+      <div class="settings-section">
+        <label>🆔 Workspace ID</label>
+        <input type="text" id="settingWsId" placeholder="أدخل Workspace ID">
+      </div>
+      <div class="settings-section">
+        <label>🔢 رمز PIN (4 أرقام)</label>
+        <input type="password" id="settingPin" placeholder="رمز الدخول" maxlength="4" inputmode="numeric"
+               oninput="this.value=this.value.replace(/\D/g,'')">
+      </div>
+      <button class="btn-primary" onclick="saveSettings()">💾 حفظ الإعدادات</button>
+      <br><br>
+      <button class="btn-danger" onclick="logout()">🚪 تسجيل الخروج</button>
+      <p style="text-align:center;color:#555;font-size:11px;margin-top:20px">
+        الخزنة v1.0 — يستخدم API Beam للتواصل مع الوكيل
+      </p>
+    </div>
+  </div>
+
+  <!-- Bottom Nav -->
+  <nav class="bottom-nav">
+    <div class="nav-item active" onclick="navigateTo('dashboard')" data-page="dashboard">
+      <div class="nav-icon">🏠</div>
+      <div class="nav-label">الرئيسية</div>
+    </div>
+    <div class="nav-item" onclick="navigateTo('add')" data-page="add">
+      <div class="nav-icon">➕</div>
+      <div class="nav-label">إضافة</div>
+    </div>
+    <div class="nav-item" onclick="navigateTo('reports')" data-page="reports">
+      <div class="nav-icon">📊</div>
+      <div class="nav-label">تقارير</div>
+    </div>
+  </nav>
+</div>
+
+<script>
+  // ===== STATE =====
+  const APP_KEY = 'khazna_app';
+  const AGENT_ID = '995ea832-f7cc-4fbf-bba1-72b02225be92';
+  let config = { apiKey: '', workspaceId: '', pin: '1234' };
+  let transactions = [];
+  let pinBuffer = '';
+
+  // ===== INIT =====
+  document.addEventListener('DOMContentLoaded', () => {
+    loadConfig();
+    setTimeout(() => document.getElementById('splash').classList.add('hidden'), 800);
+
+    if (config.pin) {
+      showLogin();
+    } else {
+      goToApp();
+      loadData();
+    }
+  });
+
+  // ===== PIN LOGIN =====
+  function showLogin() {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('loginScreen').classList.add('active');
+    pinBuffer = '';
+    updatePinDots();
+    document.getElementById('pinError').textContent = '';
+  }
+
+  function updatePinDots() {
+    const dots = document.querySelectorAll('.pin-dot');
+    dots.forEach((d, i) => d.classList.toggle('filled', i < pinBuffer.length));
+  }
+
+  // Pin pad buttons
+  document.querySelectorAll('.pin-key').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.value;
+      if (val === 'del') {
+        pinBuffer = pinBuffer.slice(0, -1);
+      } else if (val === 'bio') {
+        toast('ميزة البصمة قريباً 👀');
+        return;
+      } else {
+        if (pinBuffer.length >= 4) return;
+        pinBuffer += val;
+      }
+      updatePinDots();
+      document.getElementById('pinError').textContent = '';
+
+      if (pinBuffer.length === 4) {
+        if (pinBuffer === config.pin) {
+          goToApp();
+          loadData();
+        } else {
+          document.getElementById('pinError').textContent = '❌ رمز خاطئ، حاول مرة أخرى';
+          pinBuffer = '';
+          setTimeout(() => updatePinDots(), 300);
+        }
+      }
+    });
+  });
+
+  // ===== NAVIGATION =====
+  function goToApp() {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById('mainScreen').classList.add('active');
+    navigateTo('dashboard');
+  }
+
+  function navigateTo(page) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+    const pageMap = {
+      dashboard: 'pageDashboard',
+      add: 'pageAdd',
+      reports: 'pageReports',
+      settings: 'pageSettings'
+    };
+    const el = document.getElementById(pageMap[page]);
+    if (el) el.classList.add('active');
+
+    const navItem = document.querySelector(`.nav-item[data-page="${page}"]`);
+    if (navItem) navItem.classList.add('active');
+
+    const titles = { dashboard: 'الخزنة', add: 'إضافة مصروف', reports: 'التقارير', settings: 'الإعدادات' };
+    document.getElementById('headerTitle').textContent = titles[page] || 'الخزنة';
+
+    if (page === 'dashboard' || page === 'reports') loadData();
+  }
+
+  // ===== QUICK AMOUNTS =====
+  document.querySelectorAll('.quick-amount').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('inputAmount').value = btn.dataset.amount.replace(',', '');
+    });
+  });
+
+  // ===== CONFIG =====
+  function loadConfig() {
+    try {
+      const saved = localStorage.getItem(APP_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        config = { ...config, ...parsed };
+        document.getElementById('settingApiKey').value = config.apiKey || '';
+        document.getElementById('settingWsId').value = config.workspaceId || '';
+        document.getElementById('settingPin').value = config.pin || '';
+      }
+    } catch(e) {}
+  }
+
+  function saveConfig() {
+    localStorage.setItem(APP_KEY, JSON.stringify(config));
+  }
+
+  function saveSettings() {
+    config.apiKey = document.getElementById('settingApiKey').value.trim();
+    config.workspaceId = document.getElementById('settingWsId').value.trim();
+    const newPin = document.getElementById('settingPin').value.trim();
+    if (newPin.length === 4) config.pin = newPin;
+    saveConfig();
+    toast('✅ تم حفظ الإعدادات');
+    navigateTo('dashboard');
+  }
+
+  function logout() {
+    if (confirm('تسجيل الخروج؟')) {
+      localStorage.removeItem(APP_KEY);
+      config = { apiKey: '', workspaceId: '', pin: '1234' };
+      showLogin();
+    }
+  }
+
+  // ===== API CALLS =====
+  async function callAgent(query) {
+    if (!config.apiKey || !config.workspaceId) {
+      toast('⚠️ يرجى إعداد API Key و Workspace ID من الإعدادات');
+      return null;
+    }
+
+    showLoading('جاري التواصل مع الخزنة...');
+
+    try {
+      const res = await fetch('https://api.beamstudio.ai/agent-tasks', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': config.apiKey,
+          'current-workspace-id': config.workspaceId
+        },
+        body: JSON.stringify({
+          agentId: AGENT_ID,
+          taskQuery: { query }
+        })
+      });
+
+      if (!res.ok) {
+        const errText = await res.text();
+        hideLoading();
+        toast(`❌ خطأ: ${res.status} — تأكد من صحة API Key`);
+        return null;
+      }
+
+      const data = await res.json();
+      const taskId = data.id;
+
+      // Poll for result
+      let result = null;
+      for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 2000));
+        const statusRes = await fetch(`https://api.beamstudio.ai/agent-tasks/${taskId}`, {
+          headers: {
+            'x-api-key': config.apiKey,
+            'current-workspace-id': config.workspaceId
+          }
+        });
+        if (!statusRes.ok) continue;
+        const statusData = await statusRes.json();
+
+        if (statusData.status === 'COMPLETED') {
+          result = statusData.taskSummary || '';
+          // Try to get structured output
+          if (statusData.agentTaskNodes && statusData.agentTaskNodes.length > 0) {
+            const lastNode = statusData.agentTaskNodes[statusData.agentTaskNodes.length - 1];
+            if (lastNode.output && lastNode.output.value) {
+              result = lastNode.output.value;
+            }
+          }
+          break;
+        } else if (['FAILED', 'STOPPED'].includes(statusData.status)) {
+          result = 'فشلت العملية';
+          break;
+        }
+      }
+
+      hideLoading();
+
+      if (result === null) {
+        toast('⚠️ لم يتم الرد في الوقت المحدد');
+        return null;
+      }
+
+      return result;
+
+    } catch(e) {
+      hideLoading();
+      toast(`❌ خطأ في الاتصال: ${e.message}`);
+      return null;
+    }
+  }
+
+  async function addExpense() {
+    const amount = document.getElementById('inputAmount').value;
+    const category = document.getElementById('inputCategory').value;
+    const desc = document.getElementById('inputDescription').value;
+
+    if (!amount || parseFloat(amount) <= 0) {
+      toast('⚠️ من فضلك أدخل المبلغ');
+      return;
+    }
+
+    const catName = document.getElementById('inputCategory').options[document.getElementById('inputCategory').selectedIndex].text;
+    const query = `سجل مصروف جديد: المبلغ ${amount} جنيه، التصنيف ${category}، البيان: ${desc || 'بدون بيان'}`;
+
+    document.getElementById('btnAddExpense').disabled = true;
+    document.getElementById('btnAddExpense').textContent = '⏳ جاري الحفظ...';
+
+    const result = await callAgent(query);
+
+    document.getElementById('btnAddExpense').disabled = false;
+    document.getElementById('btnAddExpense').textContent = '💾 حفظ المصروف';
+
+    if (result) {
+      toast('✅ تم حفظ المصروف بنجاح');
+      document.getElementById('inputAmount').value = '';
+      document.getElementById('inputDescription').value = '';
+      loadData();
+      navigateTo('dashboard');
+    }
+  }
+
+  async function loadData() {
+    if (!config.apiKey || !config.workspaceId) return;
+
+    const result = await callAgent('عرض كل المصروفات المسجلة في Google Sheet برقم وتفاصيل');
+    if (result) {
+      // Store and render
+      renderDashboard(result);
+      renderReports(result);
+    }
+  }
+
+  function renderDashboard(data) {
+    const list = document.getElementById('recentList');
+    list.innerHTML = '';
+
+    // Try to parse structured data
+    const tx = parseTransactions(data);
+
+    if (tx.length === 0) {
+      list.innerHTML = `<div class="empty-state"><div class="icon">📭</div><p>لا توجد مصروفات بعد</p></div>`;
+      document.getElementById('todayTotal').textContent = '0 ج';
+      document.getElementById('monthTotal').textContent = '0 ج';
+      document.getElementById('todayCount').textContent = '';
+      document.getElementById('monthCount').textContent = '';
+      transactions = [];
+      return;
+    }
+
+    transactions = tx;
+
+    // Today
+    const today = new Date().toISOString().slice(0,10);
+    const todayTx = tx.filter(t => t.date === today);
+    const todaySum = todayTx.reduce((s,t) => s + t.amount, 0);
+    document.getElementById('todayTotal').textContent = todaySum.toLocaleString() + ' ج';
+    document.getElementById('todayCount').textContent = todayTx.length + ' عملية';
+
+    // Month
+    const month = today.slice(0,7);
+    const monthTx = tx.filter(t => t.date.slice(0,7) === month);
+    const monthSum = monthTx.reduce((s,t) => s + t.amount, 0);
+    document.getElementById('monthTotal').textContent = monthSum.toLocaleString() + ' ج';
+    document.getElementById('monthCount').textContent = monthTx.length + ' عملية';
+
+    // Recent (last 10)
+    const recent = tx.slice(-10).reverse();
+    recent.forEach(t => {
+      const icons = {
+        عهدة: '📦', مواصلات: '🚗', قرطاسية: '📎',
+        صيانة: '🔧', مطعم: '🍽️', أدوات: '🛠️',
+        فواتير: '📄', أخرى: '📌'
+      };
+      const icon = icons[t.category] || '📌';
+      const colors = {
+        عهدة: '#f5af19', مواصلات: '#4fc3f7', قرطاسية: '#81c784',
+        صيانة: '#ff8a65', مطعم: '#ff7043', أدوات: '#b0bec5',
+        فواتير: '#e57373', أخرى: '#aaa'
+      };
+      const bg = colors[t.category] || '#555';
+
+      list.innerHTML += `
+        <div class="tx-item">
+          <div class="tx-icon" style="background:${bg}22">${icon}</div>
+          <div class="tx-details">
+            <div class="tx-desc">${t.description || t.category}</div>
+            <div class="tx-category">${t.category}</div>
+          </div>
+          <div style="text-align:left">
+            <div class="tx-amount">-${t.amount.toLocaleString()} ج</div>
+            <div class="tx-date">${formatDate(t.date)}</div>
+          </div>
+        </div>
+      `;
+    });
+  }
+
+  function renderReports(data) {
+    const tx = transactions;
+    if (tx.length === 0) {
+      document.getElementById('reportMonthTotal').textContent = '0 ج';
+      document.getElementById('reportAvg').textContent = '0 ج';
+      document.getElementById('categoryBreakdown').innerHTML = '<div class="empty-state"><p>لا توجد بيانات</p></div>';
+      return;
+    }
+
+    const month = new Date().toISOString().slice(0,7);
+    const monthTx = tx.filter(t => t.date.slice(0,7) === month);
+    const monthSum = monthTx.reduce((s,t) => s + t.amount, 0);
+    document.getElementById('reportMonthTotal').textContent = monthSum.toLocaleString() + ' ج';
+    document.getElementById('reportAvg').textContent = monthTx.length ? Math.round(monthSum/monthTx.length).toLocaleString() + ' ج' : '0 ج';
+
+    // Category breakdown
+    const cats = {};
+    tx.forEach(t => {
+      if (!cats[t.category]) cats[t.category] = { count: 0, total: 0 };
+      cats[t.category].count++;
+      cats[t.category].total += t.amount;
+    });
+
+    const total = Object.values(cats).reduce((s,c) => s + c.total, 0);
+    let html = '<div style="display:flex;flex-direction:column;gap:8px">';
+    Object.entries(cats)
+      .sort((a,b) => b[1].total - a[1].total)
+      .forEach(([cat, data]) => {
+        const pct = total > 0 ? (data.total / total * 100) : 0;
+        const icons = {
+          عهدة: '📦', مواصلات: '🚗', قرطاسية: '📎',
+          صيانة: '🔧', مطعم: '🍽️', أدوات: '🛠️',
+          فواتير: '📄', أخرى: '📌'
+        };
+        const icon = icons[cat] || '📌';
+        html += `
+          <div style="background:rgba(255,255,255,0.03);border-radius:12px;padding:12px">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+              <span>${icon} ${cat}</span>
+              <span style="color:#f5af19;font-weight:600">${data.total.toLocaleString()} ج</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:#666">
+              <span>${data.count} عملية</span>
+              <span>${pct.toFixed(0)}%</span>
+            </div>
+            <div style="margin-top:6px;height:4px;background:rgba(255,255,255,0.05);border-radius:2px;overflow:hidden">
+              <div style="height:100%;border-radius:2px;width:${pct}%;background:linear-gradient(90deg,#f5af19,#f12711)"></div>
+            </div>
+          </div>
+        `;
+      });
+    html += '</div>';
+    document.getElementById('categoryBreakdown').innerHTML = html;
+  }
+
+  // ===== PARSING =====
+  function parseTransactions(data) {
+    if (typeof data === 'object' && data !== null) {
+      if (Array.isArray(data)) return data;
+      // Check if it's already structured
+      const keys = Object.keys(data);
+      if (keys.includes('transactions') || keys.includes('records')) {
+        return data.transactions || data.records || [];
+      }
+    }
+
+    // Try to parse text from agent
+    const text = typeof data === 'string' ? data : JSON.stringify(data);
+    const tx = [];
+
+    // Try parsing as JSON
+    try {
+      const parsed = JSON.parse(text);
+      if (Array.isArray(parsed)) return parsed;
+      if (parsed.transactions) return parsed.transactions;
+      if (parsed.records) return parsed.records;
+    } catch(e) {}
+
+    // Simple line-by-line parsing (fallback)
+    const lines = text.split('\n');
+    let current = {};
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+
+      // Match patterns like: مبلغ: 300, تصنيف: عهدة, تاريخ: 2024-01-15
+      const amountMatch = trimmed.match(/(\d[\d,]*)\s*(جنيه|ج\.|EGP)?/);
+      const catMatch = trimmed.match(/(عهدة|مواصلات|قرطاسية|صيانة|مطعم|أدوات|فواتير|أخرى)/);
+      const dateMatch = trimmed.match(/(\d{4}[-/]\d{1,2}[-/]\d{1,2})/);
+
+      if (amountMatch && catMatch) {
+        const amount = parseFloat(amountMatch[1].replace(/,/g,''));
+        const category = catMatch[1];
+        const date = dateMatch ? dateMatch[1].replace(/\//g,'-') : new Date().toISOString().slice(0,10);
+        const desc = trimmed.replace(amountMatch[0],'').replace(catMatch[0],'').replace(dateMatch ? dateMatch[0] : '','').trim() || category;
+
+        tx.push({ amount, category, date, description: desc });
+      }
+    }
+
+    return tx;
+  }
+
+  function formatDate(dateStr) {
+    try {
+      const d = new Date(dateStr);
+      const months = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+      return `${d.getDate()} ${months[d.getMonth()]}`;
+    } catch(e) {
+      return dateStr;
+    }
+  }
+
+  // ===== UI HELPERS =====
+  function showLoading(text) {
+    document.getElementById('loadingText').textContent = text || 'جاري التحميل...';
+    document.getElementById('loading').classList.add('show');
+  }
+
+  function hideLoading() {
+    document.getElementById('loading').classList.remove('show');
+  }
+
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._timeout);
+    el._timeout = setTimeout(() => el.classList.remove('show'), 3000);
+  }
+</script>
+</body>
+</html>
